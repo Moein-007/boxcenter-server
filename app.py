@@ -1,66 +1,44 @@
 from flask import Flask, request, jsonify
-import mysql.connector
 import uuid
 
 app = Flask(__name__)
 
-# اتصال به دیتابیس
-db = mysql.connector.connect(
-    host="py.main-dns-cloud.xyz",
-    user="mohamm12_admin",
-    password="s5T[i%aEB06gv6[A",
-    database="mohamm12_iot",
-    port=3306
-)
-
 # وضعیت دستگاه نمونه
 device_status = "SAFE"
+
+# توکن ادمین موقت
+ADMIN_TOKEN = None
 
 
 # ---------------- LOGIN ----------------
 @app.route("/login", methods=["POST"])
 def login():
+    global ADMIN_TOKEN
+
     data = request.json
     national_id = data.get("national_id")
     password = data.get("password")
 
-    cursor = db.cursor(dictionary=True)
-    cursor.execute(
-        "SELECT * FROM users WHERE national_id=%s AND password=%s",
-        (national_id, password),
-    )
-    user = cursor.fetchone()
+    # لاگین ساده ادمین
+    if national_id == "admin" and password == "admin":
+        ADMIN_TOKEN = str(uuid.uuid4())
+        return jsonify({"token": ADMIN_TOKEN})
 
-    if not user:
-        return jsonify({"error": "invalid credentials"}), 401
-
-    token = str(uuid.uuid4())
-
-    cursor.execute(
-        "UPDATE users SET token=%s WHERE id=%s",
-        (token, user["id"]),
-    )
-    db.commit()
-
-    return jsonify({"token": token})
+    return jsonify({"error": "invalid credentials"}), 401
 
 
-# ----------- AUTH DECORATOR ------------
+# ----------- AUTH CHECK ------------
 def check_token(req):
     token = req.headers.get("Authorization")
-    if not token:
-        return None
-
-    cursor = db.cursor(dictionary=True)
-    cursor.execute("SELECT * FROM users WHERE token=%s", (token,))
-    return cursor.fetchone()
+    if token == ADMIN_TOKEN:
+        return True
+    return False
 
 
 # -------------- UPDATE -----------------
 @app.route("/update", methods=["POST"])
 def update():
-    user = check_token(request)
-    if not user:
+    if not check_token(request):
         return jsonify({"error": "unauthorized"}), 403
 
     global device_status
@@ -75,8 +53,7 @@ def update():
 # -------------- STATUS -----------------
 @app.route("/status")
 def status():
-    user = check_token(request)
-    if not user:
+    if not check_token(request):
         return jsonify({"error": "unauthorized"}), 403
 
     return jsonify({"status": device_status})
@@ -85,3 +62,7 @@ def status():
 @app.route("/")
 def home():
     return "BoxCenter Cloud Running 🚀"
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)
