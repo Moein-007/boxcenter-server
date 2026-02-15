@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<title>Alarm Status</title>
+
+<style>
+body{
+  font-family: Arial;
+  text-align:center;
+  margin-top:60px;
+}
+#status{
+  font-size:60px;
+  font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1>وضعیت دزدگیر</h1>
+<div id="status">Loading...</div>
+
+<script>
+
+const channelId = "3264931";
+const readKey = "PV8YE7VXOTAG4R64";
+
+async function getStatus() {
+
+  const url =
+  `https://api.thingspeak.com/channels/${channelId}/fields/1/last.json?api_key=${readKey}`;
+
+  const res = await fetch(url);
+  const data = await res.json();
+
+  const value = parseInt(data.field1);
+  const el = document.getElementById("status");
+
+  if(value === 1){
+    el.innerHTML = "🚨 ALERT";
+    el.style.color = "red";
+  }else{
+    el.innerHTML = "✅ SAFE";
+    el.style.color = "green";
+  }
+}
+
+getStatus();
+setInterval(getStatus,15000);
+
+</script>
+
+</body>
+</html>
